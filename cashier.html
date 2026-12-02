@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -393,8 +393,8 @@ function cusDraw(){
 }
 V.addEventListener('input',e=>{if(e.target.id=='ofx')OFT=e.target.value});
 V.addEventListener('change',e=>{if(e.target.id=='cfl'){CF=e.target.value;cusDraw()}});
-async function costById(){try{const r=await sb.from('product_costs').select('product_id,cost_per_kg');if(r.error)return null;const m={};r.data.forEach(x=>m[x.product_id]=+x.cost_per_kg);return m}catch(e){return null}}
-async function costMap(){try{const r=await sb.from('product_costs').select('cost_per_kg,products(name)');if(r.error)return{};const m={};r.data.forEach(x=>{if(+x.cost_per_kg>0&&x.products)m[x.products.name]=+x.cost_per_kg});return m}catch(e){return{}}}
+async function costById(){try{let r=await sb.from('product_costs').select('product_id,cost_per_kg');if(r.error)r=await sb.from('product_cost_calc').select('product_id,cost_per_kg');if(r.error)return null;const m={};r.data.forEach(x=>m[x.product_id]=+x.cost_per_kg);return m}catch(e){return null}}
+async function costMap(){try{let r=await sb.from('product_costs').select('cost_per_kg,products(name)');if(r.error)r=await sb.from('product_cost_calc').select('cost_per_kg,name');if(r.error)return{};const m={};r.data.forEach(x=>{const nm=x.name||(x.products&&x.products.name);if(+x.cost_per_kg>0&&nm)m[nm]=+x.cost_per_kg});return m}catch(e){return{}}}
 function pfit(dv,cm){let cost=0;dv.forEach(o=>(o.order_items||[]).forEach(i=>{cost+=(cm[i.product_name]||0)*(+i.quantity_kg||0)}));const rev=dv.reduce((s,o)=>s+(+o.subtotal||0)-(+o.discount||0),0);return{cost,rev}}
 
 async function coupons(){
@@ -431,7 +431,7 @@ async function products(){
   const d=ok(await sb.from('products').select('*').order('sort_order'));
   const hint2=(d.length&&!('daily_limit' in d[0])?'<p class="m">لتفعيل الكمية اليومية والكوبونات شغّل ملف kitchen-fast-coupons-daily.sql في Supabase مرة واحدة.</p>':'')+(d.length&&!('min_kg' in d[0])?'<p class="m">لتفعيل الوصف وأقل كمية لكل منتج شغّل ملف kitchen-fast-description-min.sql في Supabase مرة واحدة.</p>':'');
   const cmap=await costById();
-  const hint=d.length&&!cmap?'<p class="m">لتفعيل خانة التكلفة والربح شغّل ملف kitchen-fast-cost.sql في Supabase مرة واحدة.</p>':'';
+  const hint=d.length&&!cmap?'<p class="m">التكلفة بتتحسب تلقائياً من تبويب «تكلفة الأصناف» بعد تشغيل تحديث التكلفة في Supabase مرة واحدة.</p>':'';
   window.__P={d,cmap,hint,hint2};paintP();
 }
 function paintP(){
@@ -445,7 +445,7 @@ function paintP(){
   const hit=p=>!q||String(p.name||'').toLowerCase().indexOf(q)>=0;
   const groups=cats.map(c=>({c,items:d.filter(p=>p.category_id==c.id&&hit(p))})).filter(g=>g.items.length);
   const shown=groups.reduce((a,g)=>a+g.items.length,0);
-  const cardOf=p=>`<div class="c" data-id="${p.id}"><div class="r">${p.image_url?`<img class="th" src="${esc(p.image_url)}" alt="">`:'<span class="th"></span>'}<input data-f="name" value="${esc(p.name)}"><select data-f="category_id">${CATS.map(c=>`<option value="${c.id}"${c.id==p.category_id?' selected':''}>${esc(c.name)}</option>`).join('')}</select><label>السعر / كيلو<input data-f="price_per_kg" type="number" min="0" value="${p.price_per_kg}"></label><label>خصم %<input data-f="discount_percent" type="number" min="0" max="100" value="${p.discount_percent}"></label>${cmap?`<label>التكلفة / كيلو<input data-c="1" type="number" min="0" value="${cmap[p.id]||0}"></label>`:''}${'daily_limit' in p?`<label>الكمية اليومية (كيلو)<input data-f="daily_limit" type="number" min="0" step="0.5" placeholder="بلا حد" value="${p.daily_limit??''}"></label>`:''}${'min_kg' in p?`<label>أقل كمية للطلب (كيلو)<input data-f="min_kg" type="number" min="0.5" step="0.5" placeholder="نص كيلو" value="${p.min_kg??''}"></label>`:''}${'description' in p?`<label style="grid-column:1/-1">الوصف (بيظهر تحت اسم المنتج)<textarea data-f="description" rows="2" placeholder="سطرين عن المنتج">${esc(p.description||'')}</textarea></label>`:''}</div>
+  const cardOf=p=>`<div class="c" data-id="${p.id}"><div class="r">${p.image_url?`<img class="th" src="${esc(p.image_url)}" alt="">`:'<span class="th"></span>'}<input data-f="name" value="${esc(p.name)}"><select data-f="category_id">${CATS.map(c=>`<option value="${c.id}"${c.id==p.category_id?' selected':''}>${esc(c.name)}</option>`).join('')}</select><label>السعر / كيلو<input data-f="price_per_kg" type="number" min="0" value="${p.price_per_kg}"></label><label>خصم %<input data-f="discount_percent" type="number" min="0" max="100" value="${p.discount_percent}"></label>${cmap?`<label>التكلفة / كيلو<input data-c="1" type="number" min="0" value="${cmap[p.id]||0}" readonly title="التعديل من تبويب تكلفة الأصناف"></label>`:''}${'daily_limit' in p?`<label>الكمية اليومية (كيلو)<input data-f="daily_limit" type="number" min="0" step="0.5" placeholder="بلا حد" value="${p.daily_limit??''}"></label>`:''}${'min_kg' in p?`<label>أقل كمية للطلب (كيلو)<input data-f="min_kg" type="number" min="0.5" step="0.5" placeholder="نص كيلو" value="${p.min_kg??''}"></label>`:''}${'description' in p?`<label style="grid-column:1/-1">الوصف (بيظهر تحت اسم المنتج)<textarea data-f="description" rows="2" placeholder="سطرين عن المنتج">${esc(p.description||'')}</textarea></label>`:''}</div>
 <div class="r">${p.is_active?'':'<span style="background:#5a1216;color:#fff;border-radius:6px;padding:3px 10px;font-weight:700">متوقف</span>'}<label class="b">رفع صورة<input type="file" accept="image/*" data-a="img" hidden></label><button class="b" data-a="save">حفظ</button><button class="b d" data-a="del">حذف</button></div>
 <div class="r">${[['is_available','متاح'],['is_best_seller','الأكثر طلباً'],['is_new','جديد'],['is_active','ظاهر في المتجر']].map(([k,l])=>`<label><span><input type="checkbox" data-f="${k}"${p[k]?' checked':''}>${l}</span></label>`).join('')}</div></div>`;
   V.innerHTML=hint+hint2+
@@ -517,7 +517,7 @@ V.onclick=async e=>{
     else if(a=='iprint')window.print();
     else if(a=='iwa')iwa();
     else if(a=='add'){const o=rd($('np'));if(!o.name.trim()||o.price_per_kg==null)return toast('اكتب الاسم والسعر',1);ok(await sb.from('products').insert(o));toast('تمت الإضافة');go('products')}
-    else if(a=='save'){const o=rd(c),ci=c.querySelector('[data-c]');ok(await sb.from('products').update(o).eq('id',id));if(ci)ok(await sb.from('product_costs').upsert({product_id:id,cost_per_kg:+ci.value||0}));toast('تم الحفظ')}
+    else if(a=='save'){const o=rd(c);ok(await sb.from('products').update(o).eq('id',id));toast('تم الحفظ')}
     else if(a=='del'){if(!confirm('حذف الصنف نهائياً؟'))return;ok(await sb.from('products').delete().eq('id',id));toast('تم الحذف');go('products')}
     else if(a=='ap'){ok(await sb.from('reviews').update({is_approved:b.dataset.v=='1'}).eq('id',id));go('reviews')}
     else if(a=='rd'){if(!confirm('حذف التقييم؟'))return;ok(await sb.from('reviews').delete().eq('id',id));go('reviews')}
@@ -539,5 +539,6 @@ V.onchange=async e=>{
   }catch(x){fail(x)}
 };
 </script>
+<script src="admin-sections.js?v=1"></script>
 </body>
 </html>
